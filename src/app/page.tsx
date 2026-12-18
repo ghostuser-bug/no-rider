@@ -256,7 +256,20 @@ export default function Home() {
                 </div>
                 <div>
                   <dt>Submission due</dt>
-                  <dd className="mono">Dec 22, 2026</dd>
+                  <dd className="mono due-inline">
+                    <span>Dec 22, 2026</span>
+                    {(() => {
+                      const info = getDeadlineInfo(
+                        "2026-12-22",
+                        projectPercent === 100
+                      );
+                      return info ? (
+                        <span className={`deadline-tag deadline-${info.tone}`}>
+                          {info.text}
+                        </span>
+                      ) : null;
+                    })()}
+                  </dd>
                 </div>
               </dl>
             </div>

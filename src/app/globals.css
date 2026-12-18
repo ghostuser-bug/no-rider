@@ -276,6 +276,13 @@ select:focus-visible {
   margin-top: 3px;
 }
 
+.due-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* Filling Bubble */
 .filling-bubble {
   position: relative;
@@ -389,10 +396,24 @@ select:focus-visible {
 }
 
 .add-task-form input,
-.add-task-form select,
+.add-task-form select {
+  min-height: 38px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 11px;
+  font-size: 0.86rem;
+}
+
+.add-task-form .btn-primary {
+  min-height: 38px;
+  box-shadow: 1px 1px 0 var(--border-strong);
+  font-size: 0.82rem;
+}
+
 .chat-form input,
 .chat-form select {
-  min-height: 44px;
+  min-height: 40px;
   background: var(--bg);
   border: 1.5px solid var(--border-strong);
   border-radius: 6px;
@@ -424,8 +445,9 @@ select:focus-visible {
 }
 
 .tick-box {
-  width: 44px;
-  height: 44px;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
   border-radius: 6px;
   border: 1.5px solid var(--border-strong);
   background: var(--bg);
@@ -434,7 +456,7 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 1rem;
+  font-size: 0.85rem;
   flex-shrink: 0;
   transition: background-color 160ms var(--ease-out-expo),
     border-color 160ms var(--ease-out-expo);
@@ -1006,6 +1028,13 @@ select:focus-visible {
 
 /* Desktop breakpoint (1024px+) */
 @media (min-width: 1024px) {
+  .lead {
+    max-width: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .workspace-grid {
     grid-template-columns: 1.35fr 1fr;
     align-items: start;
