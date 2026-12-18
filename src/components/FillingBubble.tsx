@@ -9,7 +9,7 @@ interface FillingBubbleProps {
 export function FillingBubble({
   percent,
   size = 148,
-  label = "Project",
+  label = "Completed",
 }: FillingBubbleProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const isComplete = clamped === 100;
@@ -18,7 +18,11 @@ export function FillingBubble({
     <div
       className={`filling-bubble ${isComplete ? "complete" : ""}`}
       style={{ width: size, height: size }}
-      aria-label={`${label} completion ${clamped}%`}
+      role="progressbar"
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={`${label}: ${clamped}%`}
     >
       <div
         className="bubble-liquid"
@@ -29,7 +33,7 @@ export function FillingBubble({
       <div className="bubble-content">
         <span className="bubble-percent">{clamped}%</span>
         <span className="bubble-label">
-          {isComplete ? "100% Complete!" : label}
+          {isComplete ? "Ready to submit" : label}
         </span>
       </div>
     </div>

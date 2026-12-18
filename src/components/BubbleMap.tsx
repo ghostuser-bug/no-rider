@@ -17,21 +17,25 @@ export function BubbleMap({
   leaderId,
   projectPercent,
 }: BubbleMapProps) {
-  const [hoveredId, setHoveredId] = useState<string | null>(members[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string>(members[0]?.id ?? "");
 
-  const activeMember = members.find((m) => m.id === hoveredId) ?? members[0];
+  const activeMember = members.find((m) => m.id === selectedId) ?? members[0];
   const activeTasks = activeMember
     ? tasks.filter((t) => t.assigneeId === activeMember.id)
     : [];
   const activeDone = activeTasks.filter((t) => t.status === "done").length;
 
-  // Position member bubbles evenly in a circle around the center (50%, 50%)
-  const radiusPercent = 34;
+  const radiusPercent = 35;
 
   return (
     <div className="bubble-map-layout">
       <div className="bubble-map-canvas">
-        <svg className="bubble-map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <svg
+          className="bubble-map-lines"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
           {members.map((member, index) => {
             const angle = (index / members.length) * Math.PI * 2 - Math.PI / 2;
             const x = 50 + Math.cos(angle) * radiusPercent;
@@ -44,8 +48,8 @@ export function BubbleMap({
                 y1="50"
                 x2={x}
                 y2={y}
-                stroke={isSelected ? member.color : "#2a3552"}
-                strokeWidth={isSelected ? "0.9" : "0.5"}
+                stroke={isSelected ? "#18181B" : "#D6D3CD"}
+                strokeWidth={isSelected ? "0.7" : "0.45"}
                 strokeDasharray={isSelected ? undefined : "1.5 1.5"}
               />
             );
@@ -53,7 +57,7 @@ export function BubbleMap({
         </svg>
 
         <div className="bubble-map-center">
-          <FillingBubble percent={projectPercent} size={136} label="Group Goal" />
+          <FillingBubble percent={projectPercent} size={124} label="Group" />
         </div>
 
         {members.map((member, index) => {
@@ -77,11 +81,10 @@ export function BubbleMap({
               style={{
                 left: `${x}%`,
                 top: `${y}%`,
-                borderColor: member.color,
-                boxShadow: isSelected ? `0 0 24px ${member.color}44` : undefined,
               }}
-              onMouseEnter={() => setHoveredId(member.id)}
-              onClick={() => setHoveredId(member.id)}
+              onMouseEnter={() => setSelectedId(member.id)}
+              onClick={() => setSelectedId(member.id)}
+              aria-pressed={isSelected}
             >
               <span
                 className="student-node-avatar"
@@ -91,7 +94,7 @@ export function BubbleMap({
               </span>
               <span className="student-node-name">
                 {member.name}
-                {isLeader ? " ★" : ""}
+                {isLeader ? " (Leader)" : ""}
               </span>
               <span className="student-node-pct">
                 {doneCount}/{memberTasks.length} ({pct}%)
@@ -102,7 +105,7 @@ export function BubbleMap({
       </div>
 
       {activeMember && (
-        <aside className="bubble-inspector">
+        <aside className="bubble-inspector" aria-live="polite">
           <div className="inspector-header">
             <span
               className="avatar-pill"
@@ -118,16 +121,18 @@ export function BubbleMap({
                 )}
               </h3>
               <p className="muted-sm">
-                Last active: {activeMember.lastActive} · {activeDone}/
-                {activeTasks.length} tasks ticked
+                Active {activeMember.lastActive}. {activeDone} of{" "}
+                {activeTasks.length} tasks ticked.
               </p>
             </div>
           </div>
 
           <div className="inspector-tasks">
-            <h4>Assigned Tasks</h4>
+            <h4>Assigned tasks</h4>
             {activeTasks.length === 0 ? (
-              <p className="muted-sm">No tasks assigned yet.</p>
+              <p className="muted-sm">
+                No tasks assigned to {activeMember.name} yet.
+              </p>
             ) : (
               <ul>
                 {activeTasks.map((t) => (
@@ -136,9 +141,9 @@ export function BubbleMap({
                     <div>
                       <div className="task-title-sm">{t.title}</div>
                       <div className="muted-xs">
-                        Due {t.dueDate} ·{" "}
+                        Due {t.dueDate},{" "}
                         {t.status === "done"
-                          ? `Ticked (${t.completedAt ?? "Done"})`
+                          ? `ticked ${t.completedAt ?? "done"}`
                           : t.status.replace("_", " ")}
                       </div>
                     </div>

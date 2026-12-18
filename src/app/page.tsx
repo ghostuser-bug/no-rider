@@ -12,9 +12,9 @@ import {
 import { DiscussionMessage, Task, TaskStatus } from "@/types/group";
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
-  not_started: "Not Started",
-  in_progress: "In Progress",
-  stuck: "Stuck (Need Help)",
+  not_started: "Not started",
+  in_progress: "In progress",
+  stuck: "Stuck",
   done: "Done",
 };
 
@@ -24,15 +24,14 @@ export default function Home() {
   const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
   const [messages, setMessages] =
     useState<DiscussionMessage[]>(INITIAL_MESSAGES);
-  const [toast, setToast] = useState<string | null>(null);
+  const [nudgedIds, setNudgedIds] = useState<Record<string, string>>({});
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
 
-  // New task form state
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskAssignee, setNewTaskAssignee] = useState(INITIAL_MEMBERS[0].id);
   const [newTaskDue, setNewTaskDue] = useState("2026-12-21");
 
-  // New discussion message state
   const [chatAuthorId, setChatAuthorId] = useState(INITIAL_MEMBERS[0].id);
   const [chatInput, setChatInput] = useState("");
 
@@ -45,22 +44,16 @@ export default function Home() {
     return { doneCount: done, projectPercent: pct };
   }, [tasks]);
 
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 2800);
-  }
-
   function handleCopyInvite() {
     const link =
       typeof window !== "undefined"
         ? `${window.location.origin}/?invite=group-4-cloud`
-        : "https://grouppulse.app/?invite=group-4-cloud";
+        : "https://no-rider.amplifyapp.com/?invite=group-4-cloud";
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(link).catch(() => {});
     }
-    showToast("Invite link copied! Share it in WhatsApp/Telegram.");
+    setInviteCopied(true);
+    setTimeout(() => setInviteCopied(false), 2400);
   }
 
   function handleToggleDone(taskId: string) {
@@ -113,8 +106,6 @@ export default function Home() {
     };
     setTasks((prev) => [newTask, ...prev]);
     setNewTaskTitle("");
-    const assignee = members.find((m) => m.id === newTaskAssignee);
-    showToast(`Task assigned to ${assignee?.name ?? "teammate"}.`);
   }
 
   function handleSendMessage(e: FormEvent) {
@@ -137,8 +128,26 @@ export default function Home() {
     setChatInput("");
   }
 
-  function handleNudge(memberName: string) {
-    showToast(`Friendly check-in sent to ${memberName}!`);
+  function handleNudge(memberId: string, memberName: string) {
+    const now = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const pendingTask = tasks.find(
+      (t) => t.assigneeId === memberId && t.status !== "done"
+    );
+    setNudgedIds((prev) => ({ ...prev, [memberId]: now }));
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `msg-${Date.now()}`,
+        authorId: leaderId,
+        text: pendingTask
+          ? `Check-in for ${memberName}: how is "${pendingTask.title}" going before ${pendingTask.dueDate}?`
+          : `Check-in for ${memberName}: please update your task status when you can.`,
+        timestamp: now,
+      },
+    ]);
   }
 
   const leader = members.find((m) => m.id === leaderId);
@@ -147,29 +156,26 @@ export default function Home() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <div className="brand-dot" />
-          <div>
-            <strong>GroupPulse</strong>
-            <span>Student-first · Free-rider solver</span>
-          </div>
+          <strong>No-Rider</strong>
+          <span>Student group coordinator</span>
         </div>
 
-        <div className="mode-switch" role="tablist" aria-label="View mode">
+        <nav className="mode-switch desktop-only" aria-label="Workspace view">
           <button
             type="button"
             className={viewMode === "student" ? "active" : ""}
             onClick={() => setViewMode("student")}
           >
-            Student Workspace
+            Student workspace
           </button>
           <button
             type="button"
             className={viewMode === "lecturer" ? "active" : ""}
             onClick={() => setViewMode("lecturer")}
           >
-            Optional Lecturer View
+            Lecturer view
           </button>
-        </div>
+        </nav>
 
         <div className="topbar-actions">
           <button
@@ -177,165 +183,168 @@ export default function Home() {
             className="btn-secondary"
             onClick={handleCopyInvite}
           >
-            Copy Invite Link
+            {inviteCopied ? "Link copied" : "Copy invite"}
           </button>
           <button
             type="button"
             className="btn-primary"
             onClick={() => setReceiptOpen(true)}
           >
-            Contribution Receipt
+            Contribution receipt
           </button>
         </div>
       </header>
 
-      {toast && <div className="toast">{toast}</div>}
-
       {viewMode === "student" ? (
         <main className="workspace">
-          <section className="hero-card">
+          <section className="hero-strip">
             <div className="hero-info">
-              <span className="badge">Zero Lecturer Setup Required</span>
+              <p className="eyebrow">Group 4 workspace</p>
               <h1>{projectName}</h1>
-              <p className="muted">
-                Assign a leader, split tasks clearly, and tick off your part.
-                Watch the project bubble fill to 100%—no more chasing teammates
-                at the last minute.
+              <p className="lead">
+                Pick a leader, assign each part to one owner, and tick off tasks
+                early so nobody has to chase teammates before submission.
               </p>
-              <div className="hero-meta">
-                <div className="meta-pill">
-                  <span>Leader</span>
-                  <strong>{leader?.name ?? "Unassigned"} ★</strong>
+              <dl className="hero-stats">
+                <div>
+                  <dt>Group leader</dt>
+                  <dd>{leader?.name ?? "Unassigned"}</dd>
                 </div>
-                <div className="meta-pill">
-                  <span>Tasks Ticked</span>
-                  <strong>
-                    {doneCount} / {tasks.length}
-                  </strong>
+                <div>
+                  <dt>Tasks ticked</dt>
+                  <dd className="mono">
+                    {doneCount}/{tasks.length}
+                  </dd>
                 </div>
-                <div className="meta-pill">
-                  <span>Final Due</span>
-                  <strong>Dec 22, 2026</strong>
+                <div>
+                  <dt>Submission due</dt>
+                  <dd className="mono">Dec 22, 2026</dd>
                 </div>
-              </div>
+              </dl>
             </div>
             <div className="hero-bubble">
               <FillingBubble
                 percent={projectPercent}
-                size={160}
-                label="Project Filled"
+                size={148}
+                label="Complete"
               />
             </div>
           </section>
 
-          <div className="two-col">
-            {/* Left column: Tasks */}
-            <section className="panel">
-              <div className="panel-header">
-                <h2>Group Tasks</h2>
+          <div className="workspace-grid">
+            <section className="section-block">
+              <div className="section-head">
+                <h2>Tasks</h2>
                 <span className="muted-sm">
-                  Tick off tasks to fill the project bubble
+                  Ticking a task updates the group bubble
                 </span>
               </div>
 
               <form className="add-task-form" onSubmit={handleAddTask}>
                 <input
                   type="text"
-                  placeholder="Add a task (e.g., Write conclusion section)..."
+                  placeholder="Write a task title, e.g. Slide deck review"
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                 />
-                <select
-                  value={newTaskAssignee}
-                  onChange={(e) => setNewTaskAssignee(e.target.value)}
-                  aria-label="Assign to"
-                >
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="date"
-                  value={newTaskDue}
-                  onChange={(e) => setNewTaskDue(e.target.value)}
-                  aria-label="Due date"
-                />
-                <button type="submit" className="btn-primary">
-                  Assign
-                </button>
+                <div className="add-task-controls">
+                  <select
+                    value={newTaskAssignee}
+                    onChange={(e) => setNewTaskAssignee(e.target.value)}
+                    aria-label="Assign to"
+                  >
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={newTaskDue}
+                    onChange={(e) => setNewTaskDue(e.target.value)}
+                    aria-label="Due date"
+                  />
+                  <button type="submit" className="btn-primary">
+                    Assign task
+                  </button>
+                </div>
               </form>
 
               <div className="task-list">
-                {tasks.map((task) => {
-                  const owner = members.find((m) => m.id === task.assigneeId);
-                  const isDone = task.status === "done";
-                  return (
-                    <div
-                      key={task.id}
-                      className={`task-row ${isDone ? "task-done" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className={`tick-box ${isDone ? "checked" : ""}`}
-                        onClick={() => handleToggleDone(task.id)}
-                        aria-label={`Mark "${task.title}" as ${
-                          isDone ? "incomplete" : "done"
-                        }`}
+                {tasks.length === 0 ? (
+                  <p className="empty-state">
+                    No tasks yet. Add the first task above to split the work.
+                  </p>
+                ) : (
+                  tasks.map((task) => {
+                    const owner = members.find((m) => m.id === task.assigneeId);
+                    const isDone = task.status === "done";
+                    return (
+                      <div
+                        key={task.id}
+                        className={`task-row ${isDone ? "task-done" : ""}`}
                       >
-                        {isDone ? "✓" : ""}
-                      </button>
+                        <button
+                          type="button"
+                          className={`tick-box ${isDone ? "checked" : ""}`}
+                          onClick={() => handleToggleDone(task.id)}
+                          aria-label={`Mark ${task.title} as ${
+                            isDone ? "incomplete" : "done"
+                          }`}
+                        >
+                          {isDone ? "✓" : ""}
+                        </button>
 
-                      <div className="task-main">
-                        <div className="task-title">{task.title}</div>
-                        <div className="task-sub">
-                          <span
-                            className="owner-tag"
-                            style={{ borderColor: owner?.color }}
-                          >
-                            {owner?.name}
-                          </span>
-                          <span>Due {task.dueDate}</span>
-                          {task.completedAt && (
-                            <span className="done-time">
-                              Ticked {task.completedAt}
+                        <div className="task-main">
+                          <div className="task-title">{task.title}</div>
+                          <div className="task-sub">
+                            <span
+                              className="owner-tag"
+                              style={{ borderColor: owner?.color }}
+                            >
+                              {owner?.name}
                             </span>
-                          )}
+                            <span className="mono">Due {task.dueDate}</span>
+                            {task.completedAt && (
+                              <span className="done-time">
+                                Ticked {task.completedAt}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
 
-                      <select
-                        className={`status-select status-bg-${task.status}`}
-                        value={task.status}
-                        onChange={(e) =>
-                          handleStatusChange(
-                            task.id,
-                            e.target.value as TaskStatus
-                          )
-                        }
-                        aria-label="Task status"
-                      >
-                        {(Object.keys(STATUS_LABELS) as TaskStatus[]).map(
-                          (st) => (
-                            <option key={st} value={st}>
-                              {STATUS_LABELS[st]}
-                            </option>
-                          )
-                        )}
-                      </select>
-                    </div>
-                  );
-                })}
+                        <select
+                          className={`status-select status-bg-${task.status}`}
+                          value={task.status}
+                          onChange={(e) =>
+                            handleStatusChange(
+                              task.id,
+                              e.target.value as TaskStatus
+                            )
+                          }
+                          aria-label={`Status for ${task.title}`}
+                        >
+                          {(Object.keys(STATUS_LABELS) as TaskStatus[]).map(
+                            (st) => (
+                              <option key={st} value={st}>
+                                {STATUS_LABELS[st]}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </section>
 
-            {/* Right column: Team + Leader + Discussion */}
-            <div className="right-stack">
-              <section className="panel">
-                <div className="panel-header">
-                  <h2>Team &amp; Leader</h2>
-                  <span className="muted-sm">Pick 1 leader · Track progress</span>
+            <div className="side-column">
+              <section className="section-block">
+                <div className="section-head">
+                  <h2>Team and leader</h2>
+                  <span className="muted-sm">One leader, clear ownership</span>
                 </div>
 
                 <div className="member-list">
@@ -348,6 +357,7 @@ export default function Home() {
                     ).length;
                     const isLeader = member.id === leaderId;
                     const hasPending = mTasks.some((t) => t.status !== "done");
+                    const nudgedAt = nudgedIds[member.id];
 
                     return (
                       <div key={member.id} className="member-row">
@@ -366,7 +376,7 @@ export default function Home() {
                               )}
                             </strong>
                             <div className="muted-xs">
-                              {mDone}/{mTasks.length} ticked · Active{" "}
+                              {mDone}/{mTasks.length} ticked, active{" "}
                               {member.lastActive}
                             </div>
                           </div>
@@ -377,23 +387,20 @@ export default function Home() {
                             <button
                               type="button"
                               className="btn-ghost-sm"
-                              onClick={() => {
-                                setLeaderId(member.id);
-                                showToast(
-                                  `${member.name} is now Group Leader.`
-                                );
-                              }}
+                              onClick={() => setLeaderId(member.id)}
                             >
-                              Make Leader
+                              Set leader
                             </button>
                           )}
                           {hasPending && (
                             <button
                               type="button"
                               className="btn-nudge"
-                              onClick={() => handleNudge(member.name)}
+                              onClick={() =>
+                                handleNudge(member.id, member.name)
+                              }
                             >
-                              Nudge
+                              {nudgedAt ? `Nudged ${nudgedAt}` : "Nudge"}
                             </button>
                           )}
                         </div>
@@ -403,10 +410,10 @@ export default function Home() {
                 </div>
               </section>
 
-              <section className="panel">
-                <div className="panel-header">
-                  <h2>Group Discussion</h2>
-                  <span className="muted-sm">Coordinate &amp; unblock</span>
+              <section className="section-block">
+                <div className="section-head">
+                  <h2>Group discussion</h2>
+                  <span className="muted-sm">Check-ins and blockers</span>
                 </div>
 
                 <div className="chat-feed">
@@ -446,7 +453,7 @@ export default function Home() {
                   </select>
                   <input
                     type="text"
-                    placeholder="Discuss tasks or ask for help..."
+                    placeholder="Post an update or ask for help..."
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                   />
@@ -460,19 +467,17 @@ export default function Home() {
         </main>
       ) : (
         <main className="workspace">
-          <section className="lecturer-banner">
-            <div>
-              <span className="badge">Optional Lecturer View</span>
-              <h2>{projectName} — Live Bubble Map</h2>
-              <p className="muted-sm">
-                Lecturers never have to join or monitor 24/7. If they choose to
-                open the shared link, they can hover any student bubble to see
-                exactly which tasks are ticked.
-              </p>
-            </div>
+          <section className="lecturer-intro">
+            <p className="eyebrow">Optional lecturer view</p>
+            <h1>{projectName}</h1>
+            <p className="lead">
+              Lecturers do not need an account or daily monitoring. Open this
+              shared view only if you want to inspect which tasks each student
+              has ticked.
+            </p>
           </section>
 
-          <section className="panel">
+          <section className="section-block">
             <BubbleMap
               members={members}
               tasks={tasks}
@@ -481,12 +486,10 @@ export default function Home() {
             />
           </section>
 
-          <section className="panel">
-            <div className="panel-header">
-              <h2>Contribution Breakdown</h2>
-              <span className="muted-sm">
-                Automatic record of student ownership
-              </span>
+          <section className="section-block">
+            <div className="section-head">
+              <h2>Contribution breakdown</h2>
+              <span className="muted-sm">Live record from student ticks</span>
             </div>
             <div className="table-wrap">
               <table className="contrib-table">
@@ -494,9 +497,9 @@ export default function Home() {
                   <tr>
                     <th>Student</th>
                     <th>Role</th>
-                    <th>Tasks Ticked</th>
+                    <th>Tasks ticked</th>
                     <th>Completion</th>
-                    <th>Last Active</th>
+                    <th>Last active</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -513,13 +516,11 @@ export default function Home() {
                         <td>
                           <strong>{m.name}</strong>
                         </td>
-                        <td>
-                          {m.id === leaderId ? "Group Leader ★" : "Member"}
+                        <td>{m.id === leaderId ? "Group leader" : "Member"}</td>
+                        <td className="mono">
+                          {mDone}/{mTasks.length}
                         </td>
-                        <td>
-                          {mDone} / {mTasks.length}
-                        </td>
-                        <td>{pct}%</td>
+                        <td className="mono">{pct}%</td>
                         <td>{m.lastActive}</td>
                       </tr>
                     );
@@ -530,6 +531,23 @@ export default function Home() {
           </section>
         </main>
       )}
+
+      <nav className="mobile-bottom-nav" aria-label="Mobile workspace switch">
+        <button
+          type="button"
+          className={viewMode === "student" ? "active" : ""}
+          onClick={() => setViewMode("student")}
+        >
+          Student workspace
+        </button>
+        <button
+          type="button"
+          className={viewMode === "lecturer" ? "active" : ""}
+          onClick={() => setViewMode("lecturer")}
+        >
+          Lecturer view
+        </button>
+      </nav>
 
       <ReceiptModal
         open={receiptOpen}

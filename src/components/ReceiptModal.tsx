@@ -25,18 +25,29 @@ export function ReceiptModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="receipt-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <div>
-            <span className="badge">Optional Contribution Receipt</span>
-            <h2>{projectName}</h2>
+            <p className="eyebrow">Contribution receipt</p>
+            <h2 id="receipt-title">{projectName}</h2>
             <p className="muted-sm">
-              Shareable proof of task ownership &amp; completion ({projectPercent}%
-              complete) — only needed if your lecturer asks.
+              {projectPercent}% complete. Export this record if your lecturer
+              asks who completed which tasks.
             </p>
           </div>
-          <button type="button" className="btn-ghost" onClick={onClose}>
-            ✕
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onClose}
+            aria-label="Close receipt"
+          >
+            Close
           </button>
         </div>
 
@@ -66,15 +77,19 @@ export function ReceiptModal({
                   </div>
                 </div>
                 <div className="receipt-tasks">
-                  {memberTasks.map((t) => (
-                    <span
-                      key={t.id}
-                      className={`chip ${t.status === "done" ? "chip-done" : ""}`}
-                    >
-                      {t.status === "done" ? "✓ " : "○ "}
-                      {t.title}
-                    </span>
-                  ))}
+                  {memberTasks.length === 0 ? (
+                    <span className="muted-xs">No tasks assigned</span>
+                  ) : (
+                    memberTasks.map((t) => (
+                      <span
+                        key={t.id}
+                        className={`chip ${t.status === "done" ? "chip-done" : ""}`}
+                      >
+                        {t.status === "done" ? "Done: " : "Pending: "}
+                        {t.title}
+                      </span>
+                    ))
+                  )}
                 </div>
               </div>
             );
@@ -82,17 +97,15 @@ export function ReceiptModal({
         </div>
 
         <div className="modal-footer">
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            Done
+          </button>
           <button
             type="button"
             className="btn-primary"
-            onClick={() => {
-              window.print();
-            }}
+            onClick={() => window.print()}
           >
-            Print / Save as PDF
-          </button>
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            Close
+            Print or save PDF
           </button>
         </div>
       </div>
