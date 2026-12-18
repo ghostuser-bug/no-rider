@@ -18,6 +18,42 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
   done: "Done",
 };
 
+function formatReadableDate(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function getDeadlineInfo(isoDate: string, isDone: boolean) {
+  if (isDone) return null;
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const due = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round(
+    (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+
+  if (diffDays < 0) {
+    return {
+      text: `${Math.abs(diffDays)}d overdue`,
+      tone: "overdue" as const,
+    };
+  }
+  if (diffDays === 0) {
+    return { text: "Due today", tone: "soon" as const };
+  }
+  if (diffDays === 1) {
+    return { text: "1d left", tone: "soon" as const };
+  }
+  return { text: `${diffDays}d left`, tone: "normal" as const };
+}
+
 export default function Home() {
   const [viewMode, setViewMode] = useState<"student" | "lecturer">("student");
   const [leaderId, setLeaderId] = useState<string>("m1");
@@ -143,7 +179,7 @@ export default function Home() {
         id: `msg-${Date.now()}`,
         authorId: leaderId,
         text: pendingTask
-          ? `Check-in for ${memberName}: how is "${pendingTask.title}" going before ${pendingTask.dueDate}?`
+          ? `Check-in for ${memberName}: how is "${pendingTask.title}" going before ${formatReadableDate(pendingTask.dueDate)}?`
           : `Check-in for ${memberName}: please update your task status when you can.`,
         timestamp: now,
       },
@@ -182,6 +218,7 @@ export default function Home() {
             type="button"
             className="btn-secondary"
             onClick={handleCopyInvite}
+            title="Copy shareable group invite link"
           >
             {inviteCopied ? "Link copied" : "Copy invite"}
           </button>
@@ -189,6 +226,7 @@ export default function Home() {
             type="button"
             className="btn-primary"
             onClick={() => setReceiptOpen(true)}
+            title="Open a printable proof of who completed which tasks"
           >
             Contribution receipt
           </button>
@@ -225,7 +263,7 @@ export default function Home() {
             <div className="hero-bubble">
               <FillingBubble
                 percent={projectPercent}
-                size={148}
+                size={136}
                 label="Complete"
               />
             </div>
@@ -243,9 +281,11 @@ export default function Home() {
               <form className="add-task-form" onSubmit={handleAddTask}>
                 <input
                   type="text"
-                  placeholder="Write a task title, e.g. Slide deck review"
+                  className="task-title-input"
+                  placeholder="Task title…"
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
+                  aria-label="Task title"
                 />
                 <div className="add-task-controls">
                   <select
@@ -280,6 +320,8 @@ export default function Home() {
                   tasks.map((task) => {
                     const owner = members.find((m) => m.id === task.assigneeId);
                     const isDone = task.status === "done";
+                    const deadline = getDeadlineInfo(task.dueDate, isDone);
+
                     return (
                       <div
                         key={task.id}
@@ -305,7 +347,16 @@ export default function Home() {
                             >
                               {owner?.name}
                             </span>
-                            <span className="mono">Due {task.dueDate}</span>
+                            <span className="mono">
+                              Due {formatReadableDate(task.dueDate)}
+                            </span>
+                            {deadline && (
+                              <span
+                                className={`deadline-tag deadline-${deadline.tone}`}
+                              >
+                                {deadline.text}
+                              </span>
+                            )}
                             {task.completedAt && (
                               <span className="done-time">
                                 Ticked {task.completedAt}
@@ -314,25 +365,27 @@ export default function Home() {
                           </div>
                         </div>
 
-                        <select
-                          className={`status-select status-bg-${task.status}`}
-                          value={task.status}
-                          onChange={(e) =>
-                            handleStatusChange(
-                              task.id,
-                              e.target.value as TaskStatus
-                            )
-                          }
-                          aria-label={`Status for ${task.title}`}
-                        >
-                          {(Object.keys(STATUS_LABELS) as TaskStatus[]).map(
-                            (st) => (
-                              <option key={st} value={st}>
-                                {STATUS_LABELS[st]}
-                              </option>
-                            )
-                          )}
-                        </select>
+                        <div className="status-pill-wrap">
+                          <select
+                            className={`status-pill status-bg-${task.status}`}
+                            value={task.status}
+                            onChange={(e) =>
+                              handleStatusChange(
+                                task.id,
+                                e.target.value as TaskStatus
+                              )
+                            }
+                            aria-label={`Change status for ${task.title}`}
+                          >
+                            {(Object.keys(STATUS_LABELS) as TaskStatus[]).map(
+                              (st) => (
+                                <option key={st} value={st}>
+                                  {STATUS_LABELS[st]}
+                                </option>
+                              )
+                            )}
+                          </select>
+                        </div>
                       </div>
                     );
                   })
@@ -376,8 +429,9 @@ export default function Home() {
                               )}
                             </strong>
                             <div className="muted-xs">
-                              {mDone}/{mTasks.length} ticked, active{" "}
+                              {mDone}/{mTasks.length} ticked · Active{" "}
                               {member.lastActive}
+                              {nudgedAt && ` · Nudged ${nudgedAt}`}
                             </div>
                           </div>
                         </div>
@@ -386,8 +440,10 @@ export default function Home() {
                           {!isLeader && (
                             <button
                               type="button"
-                              className="btn-ghost-sm"
+                              className="btn-subtle"
                               onClick={() => setLeaderId(member.id)}
+                              title={`Make ${member.name} the group leader`}
+                              aria-label={`Make ${member.name} the group leader`}
                             >
                               Set leader
                             </button>
@@ -395,12 +451,14 @@ export default function Home() {
                           {hasPending && (
                             <button
                               type="button"
-                              className="btn-nudge"
+                              className="btn-subtle btn-subtle-accent"
                               onClick={() =>
                                 handleNudge(member.id, member.name)
                               }
+                              title={`Send a check-in to ${member.name} in discussion`}
+                              aria-label={`Send a check-in to ${member.name}`}
                             >
-                              {nudgedAt ? `Nudged ${nudgedAt}` : "Nudge"}
+                              Nudge
                             </button>
                           )}
                         </div>
